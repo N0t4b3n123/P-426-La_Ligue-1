@@ -16,6 +16,7 @@ import OrganizerDeadlines from "./components/OrganizerDeadlines.vue";
 
 import SpectatorBracket from "./components/SpectatorBracket.vue";
 import PredictionRanking from "./components/PredictionRanking.vue";
+import OrganizerPlayerStats from "./components/OrganizerPlayerStats.vue";
 
 import { testTournaments, STATUSES } from "./data/tournaments.js";
 
@@ -333,6 +334,12 @@ function setBracket({ tournamentId, bracket }) {
         @generated="setBracket"
         @match-started="setMatchStarted"
 
+      />
+
+      <OrganizerPlayerStats
+        v-if="role === 'organizer'"
+        :registrations="registrations"
+        :tournaments="tournaments"
       />
 
 
