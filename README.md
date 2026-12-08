@@ -74,9 +74,9 @@ Pour exécuter les tests automatisés :
 npm test
 ```
 
-Cette commande permet de lancer les tests du projet et de vérifier que les fonctionnalités développées fonctionnent correctement.
+Cette commande utilise la découverte automatique intégrée à Node.js : tous les fichiers de test reconnus (notamment les fichiers `*.test.js`) sont recherchés dans le projet, y compris dans `src/tests/`. Il n'est donc pas nécessaire d'ajouter manuellement chaque nouveau fichier de test dans `package.json`.
 
-Les tests doivent notamment couvrir les règles métier liées aux matchs et aux statistiques des joueurs.
+Les tests vérifient notamment les règles métier liées aux matchs, aux pronostics, aux classements et aux statistiques des joueurs. Pour ajouter un test, créez simplement un fichier se terminant par `.test.js` dans `src/tests/`.
 
 ## Organisation du projet
 
