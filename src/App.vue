@@ -21,6 +21,7 @@ import OrganizerPlayerStats from "./components/OrganizerPlayerStats.vue";
 import { testTournaments, STATUSES } from "./data/tournaments.js";
 
 import { loadList, saveList, onExternalChange } from "./data/storage.js";
+import { getFavoriteTeams, isFavoriteTeam, addFavoriteTeam, removeFavoriteTeam } from "./data/favorites.js";
 
 import {
 
@@ -56,6 +57,8 @@ const tournaments = ref(loadList("tournaments", [...testTournaments]));
 
 const registrations = ref(loadList("registrations", [...testRegistrations]));
 const predictions = ref(loadList("predictions", []));
+const favorites = ref(loadList("favorites", []));
+const showFavorites = ref(false);
 
 const showLogin = ref(false);
 
@@ -68,6 +71,7 @@ const isLoggedIn = computed(() => user.value !== null);
 const showPublicViews = computed(() => isLoggedIn.value || !showLogin.value);
 
 const role = computed(() => user.value?.role);
+const myFavorites = computed(() => getFavoriteTeams(favorites.value, user.value));
 
 
 
@@ -91,6 +95,7 @@ watch(tournaments, (list) => saveList("tournaments", list), { deep: true });
 
 watch(registrations, (list) => saveList("registrations", list), { deep: true });
 watch(predictions, (list) => saveList("predictions", list), { deep: true });
+watch(favorites, (list) => saveList("favorites", list), { deep: true });
 
 
 
@@ -102,7 +107,7 @@ onMounted(() => {
 
   stopListening = onExternalChange((name) => {
 
-    const target = name === "tournaments" ? tournaments : name === "registrations" ? registrations : predictions;
+    const target = name === "tournaments" ? tournaments : name === "registrations" ? registrations : name === "favorites" ? favorites : predictions;
 
     target.value = loadList(name, target.value);
 
@@ -123,7 +128,20 @@ function refreshPredictions() {
   predictions.value = [...predictions.value];
 }
 
+function toggleFavorite({ tournamentId, team }) {
+  if (isFavoriteTeam(favorites.value, user.value, tournamentId, team.id)) {
+    removeFavoriteTeam(favorites.value, user.value, tournamentId, team.id);
+  } else {
+    addFavoriteTeam(favorites.value, user.value, tournamentId, team);
+  }
+}
+
+function removeFavorite(favorite) {
+  removeFavoriteTeam(favorites.value, user.value, favorite.tournamentId, favorite.teamRegistrationId);
+}
+
 function logout() {
+  showFavorites.value = false;
 
   user.value = null;
 
@@ -251,7 +269,7 @@ function setBracket({ tournamentId, bracket }) {
 
   <header>
 
-    <div class="header">
+    <div class="header" :class="{ 'has-favorites': role === 'spectator' }">
 
       <div>
 
@@ -265,6 +283,14 @@ function setBracket({ tournamentId, bracket }) {
 
         <span>{{ user.name }} · {{ ROLES[role] }}</span>
 
+        <button
+          v-if="role === 'spectator'"
+          class="button button-ghost"
+          :aria-expanded="showFavorites"
+          @click="showFavorites = !showFavorites"
+        >
+          Mes favoris ({{ myFavorites.length }})
+        </button>
         <button class="button button-ghost" @click="logout">Log out</button>
 
       </div>
@@ -288,6 +314,20 @@ function setBracket({ tournamentId, bracket }) {
   <main>
 
     <template v-if="isLoggedIn">
+      <section v-if="role === 'spectator' && showFavorites" class="panel" aria-labelledby="favorites-title">
+        <h2 id="favorites-title">Mes équipes favorites</h2>
+        <p v-if="!myFavorites.length" class="empty">Vous n'avez pas encore d'équipe favorite.</p>
+        <ul v-else class="list">
+          <li v-for="favorite in myFavorites" :key="`${favorite.tournamentId}:${favorite.teamRegistrationId}`">
+            <span>
+              <strong>★ {{ favorite.teamName }}</strong> — {{ tournamentName(favorite.tournamentId) }}
+            </span>
+            <button class="button button-ghost" @click="removeFavorite(favorite)">
+              Retirer des favoris
+            </button>
+          </li>
+        </ul>
+      </section>
 
       <AdminCreateTournament
 
@@ -445,7 +485,10 @@ function setBracket({ tournamentId, bracket }) {
         :tournaments="tournaments"
         :account="user"
         :predictions="predictions"
+        :registrations="registrations"
+        :favorites="favorites"
         @prediction-saved="refreshPredictions"
+        @favorite-toggled="toggleFavorite"
       />
 
     </template>
@@ -562,6 +605,15 @@ function setBracket({ tournamentId, bracket }) {
 }
 
 @media (max-width: 640px) {
+
+  .header.has-favorites {
+    flex-wrap: wrap;
+  }
+
+  .has-favorites .account {
+    flex-wrap: wrap;
+  }
+
 
   .list li {
 
