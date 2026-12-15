@@ -5,14 +5,17 @@ import { SPECTATOR_STATUSES, spectatorStatus } from "../data/matches.js";
 import { getPrediction, savePrediction } from "../data/predictions.js";
 import { STATUSES } from "../data/tournaments.js";
 import { calculateRanking } from "../data/rankings.js";
+import { isFavoriteTeam } from "../data/favorites.js";
 
 // Read-only public view: no login required, no input, no action.
 const props = defineProps({
   tournaments: { type: Array, required: true },
   account: { type: Object, default: null },
   predictions: { type: Array, default: () => [] },
+  registrations: { type: Array, default: () => [] },
+  favorites: { type: Array, default: () => [] },
 });
-const emit = defineEmits(["prediction-saved"]);
+const emit = defineEmits(["prediction-saved", "favorite-toggled"]);
 const drafts = ref({});
 const predictionMessages = ref({});
 
@@ -30,6 +33,19 @@ const selected = computed(
 const ranking = computed(() => {
   return calculateRanking(selected.value?.bracket);
 });
+
+// Accepted teams can be followed even before the bracket is generated.
+const registeredTeams = computed(() => props.registrations
+  .filter((r) => r.tournamentId === selected.value?.id && r.status === "accepted")
+  .map((r) => ({ id: r.id, name: r.teamName })));
+
+function isFavorite(teamId) {
+  return isFavoriteTeam(props.favorites, props.account, selected.value?.id, teamId);
+}
+
+function toggleFavorite(team) {
+  emit("favorite-toggled", { tournamentId: selected.value.id, team });
+}
 
 const champion = computed(() => {
   const rounds = selected.value?.bracket?.rounds;
@@ -103,6 +119,25 @@ function isWinner(match, team) {
         Aucun argent réel n'est engagé ou misé.
       </p>
 
+      <section v-if="!selected.bracket && account?.role === 'spectator'" class="ranking">
+        <h3>Équipes inscrites et validées</h3>
+        <p v-if="!registeredTeams.length" class="empty">Aucune équipe validée pour le moment.</p>
+        <ul v-else>
+          <li v-for="team in registeredTeams" :key="team.id">
+            {{ team.name }}
+            <button
+              type="button"
+              class="favorite-button"
+              :class="{ 'is-favorite': isFavorite(team.id) }"
+              :aria-pressed="isFavorite(team.id)"
+              :title="isFavorite(team.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'"
+              :aria-label="`${isFavorite(team.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'} : ${team.name}`"
+              @click="toggleFavorite(team)"
+            >{{ isFavorite(team.id) ? '★' : '☆' }}</button>
+          </li>
+        </ul>
+      </section>
+
       <p v-if="!selected.bracket" class="empty">
         The bracket has not been generated yet. Come back once registrations are
         closed.
@@ -137,7 +172,19 @@ function isWinner(match, team) {
               <tbody>
                 <tr v-for="team in ranking" :key="team.id">
                   <td>{{ team.rank }}</td>
-                  <td>{{ team.name }}</td>
+                  <td>
+                    {{ team.name }}
+                    <button
+                      v-if="account?.role === 'spectator'"
+                      type="button"
+                      class="favorite-button"
+                      :class="{ 'is-favorite': isFavorite(team.id) }"
+                      :aria-pressed="isFavorite(team.id)"
+                      :title="isFavorite(team.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'"
+                      :aria-label="`${isFavorite(team.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'} : ${team.name}`"
+                      @click="toggleFavorite(team)"
+                    >{{ isFavorite(team.id) ? '★' : '☆' }}</button>
+                  </td>
                   <td>
                     {{
                       team.champion
@@ -201,7 +248,9 @@ function isWinner(match, team) {
                 class="team"
                 :class="{ winner: isWinner(m, m.team1), tbd: !m.team1 }"
               >
-                <span class="name">{{ m.team1?.name ?? "TBD" }}</span>
+                <span class="name">
+                  <span v-if="m.team1 && isFavorite(m.team1.registrationId)" class="favorite-marker" title="Équipe favorite" aria-label="Équipe favorite">★ </span>{{ m.team1?.name ?? "TBD" }}
+                </span>
                 <span class="score">{{ m.score1 ?? "–" }}</span>
               </div>
 
@@ -213,7 +262,7 @@ function isWinner(match, team) {
                 }"
               >
                 <span class="name">
-                  {{ m.bye ? "BYE" : (m.team2?.name ?? "TBD") }}
+                  <span v-if="!m.bye && m.team2 && isFavorite(m.team2.registrationId)" class="favorite-marker" title="Équipe favorite" aria-label="Équipe favorite">★ </span>{{ m.bye ? "BYE" : (m.team2?.name ?? "TBD") }}
                 </span>
                 <span class="score">{{ m.bye ? "" : (m.score2 ?? "–") }}</span>
               </div>
@@ -296,6 +345,23 @@ function isWinner(match, team) {
 </template>
 
 <style scoped>
+.favorite-button {
+  border: 0;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 1.25rem;
+  cursor: pointer;
+  padding: 0.2rem 0.4rem;
+}
+.favorite-button.is-favorite,
+.favorite-marker {
+  color: #ffd23f;
+}
+.favorite-button:focus-visible {
+  outline: 2px solid var(--accent);
+  border-radius: 4px;
+}
 .picker {
   display: flex;
   flex-direction: column;

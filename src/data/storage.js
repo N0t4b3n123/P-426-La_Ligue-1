@@ -6,6 +6,7 @@ export const STORAGE_KEYS = {
   tournaments: "laligue:tournaments",
   registrations: "laligue:registrations",
   predictions: "laligue:predictions",
+  favorites: "laligue:favorites",
 };
 
 function defaultStorage() {
